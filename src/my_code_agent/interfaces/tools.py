@@ -75,3 +75,5 @@ class AgentDeps:
     settings: Any = None
     sink: Any = None
     classifier: Any = None
+    ask_user: Any = None
+    plan_approval: Any = None

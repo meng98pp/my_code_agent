@@ -63,3 +63,12 @@ class AppPaths:
 
     def jobs_dir(self, session_id: str) -> Path:
         return self.home / "jobs" / session_id
+
+    def tasks_dir(self, session_id: str) -> Path:
+        return self.home / "tasks" / session_id
+
+    def plans_dir(self) -> Path:
+        return self.home / "plans"
+
+    def plan_file(self, session_id: str) -> Path:
+        return self.plans_dir() / f"{session_id}.md"

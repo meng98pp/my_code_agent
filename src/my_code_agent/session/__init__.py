@@ -4,5 +4,6 @@
 """
 
 from .file_history import FileHistory, FileOperation
+from .tasks_store import Task, TasksStore
 
-__all__ = ["FileHistory", "FileOperation"]
+__all__ = ["FileHistory", "FileOperation", "Task", "TasksStore"]

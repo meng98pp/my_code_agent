@@ -10,6 +10,8 @@ from my_code_agent.config import ConfigError, load_settings, require_api_key, re
 from my_code_agent.core import App
 
 from .approval import StdinApproval
+from .ask import StdinAskUser
+from .plan_approval import StdinPlanApproval
 from .sink import ConsoleSink
 
 
@@ -23,7 +25,7 @@ def main() -> None:
         print(str(exc), file=sys.stderr)
         raise SystemExit(2) from exc
 
-    print(f"my_code_agent L3d  {settings.model}")
+    print(f"my_code_agent L3e  {settings.model}")
     opts = settings.model_request_options()
     if opts:
         bits = "  ".join(f"{k}={v}" for k, v in opts.items())
@@ -39,10 +41,20 @@ def main() -> None:
 
 
 async def _loop(settings, paths) -> None:
-    app = App(settings, paths, sink=ConsoleSink(), approval=StdinApproval())
+    app = App(
+        settings,
+        paths,
+        sink=ConsoleSink(),
+        approval=StdinApproval(),
+        ask_user=StdinAskUser(),
+        plan_approval=StdinPlanApproval(),
+    )
     try:
         while True:
             try:
+                panel = app.task_panel_text()
+                if panel:
+                    print(panel)
                 line = input("❯ ")
             except EOFError:
                 print()

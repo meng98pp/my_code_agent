@@ -13,6 +13,7 @@ from .events import (
     EventSink,
 )
 from .memory_types import MemoryHeader, MemoryStore
+from .ask import AskUserPort, PlanApprovalPort, PlanChoice, Question, QuestionOption
 from .permissions import (
     MODES,
     ApprovalChoice,
@@ -70,6 +71,7 @@ __all__ = [
     "AgentDeps",
     "ApprovalChoice",
     "ApprovalPort",
+    "AskUserPort",
     "AgentEvent",
     "AgentRunner",
     "AgentTurnResult",
@@ -80,6 +82,10 @@ __all__ = [
     "PermissionAction",
     "PermissionDecision",
     "PermissionMode",
+    "PlanApprovalPort",
+    "PlanChoice",
+    "Question",
+    "QuestionOption",
     "ReadFileStatePort",
     "Session",
     "SubagentCircuitOpen",

@@ -12,6 +12,9 @@ INSTRUCTIONS = (
     "读文件时尽量给绝对路径；大文件用 offset 和 limit 分段读，默认一次最多 2000 行。"
     "对话里如果出现 <system-reminder> 标签，按系统消息对待，不要当成用户原文。"
     "若工具结果写明被安全策略或用户拒绝，不要改换命令绕过，停下来向用户说明。"
+    "三步以上的工作用 task_create 拆待办，开工改 in_progress，做完立刻 completed。"
+    "需求有歧义或多种实现要选时用 ask_user_question，不要自己猜。"
+    "复杂实现先 enter_plan_mode：除 plan 文件外只读；写好计划后 exit_plan_mode 请用户审批，不要用文字问「计划可以吗」。"
 )
 
 

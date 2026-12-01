@@ -1,4 +1,4 @@
-"""一轮输入的编排。L3d 接入五档权限；仍无压缩 / @ / 记忆 / jsonl。"""
+"""一轮输入的编排。L3e 接入 tasks / 提问 / plan；仍无压缩 / @ / 记忆 / jsonl。"""
 
 from __future__ import annotations
 
@@ -8,28 +8,29 @@ from typing import Literal
 
 from my_code_agent.agent import PydanticAgentRunner, build_agent
 from my_code_agent.config import AppPaths, Settings
+from my_code_agent.interfaces.ask import AskUserPort, PlanApprovalPort
 from my_code_agent.interfaces.events import EventSink
-from my_code_agent.interfaces.permissions import ApprovalPort, MODES
+from my_code_agent.interfaces.permissions import MODES, ApprovalPort
 from my_code_agent.interfaces.session_types import Session
 from my_code_agent.interfaces.tools import AgentDeps
 from my_code_agent.llm.classifier import classify
 from my_code_agent.safety.path_policy import writable_roots
 from my_code_agent.safety.permissions import MODE_LABELS, PermissionState
-from my_code_agent.session import FileHistory
+from my_code_agent.session import FileHistory, TasksStore
 from my_code_agent.tool import ReadFileState, bootstrap_tools
 
 from .jobs import JobRegistry
 
 TurnAction = Literal["ok", "exit", "continue"]
 
-HELP_TEXT = """可用命令（L3d）：
+HELP_TEXT = """可用命令（L3e）：
   /help   显示本说明
   /exit   退出
   /undo   撤销最近一次 write_file / edit_file
   /jobs   列出后台 job
   /mode   循环切换权限；也可 /mode default|acceptEdits|plan|auto|bypass
-本层可用工具：read_file、edit_file、write_file、run_command、job_kill、monitor。
-Shift+Tab 键位留到 L6，本层用 /mode 代替。
+本层工具另有：task_*、ask_user_question、enter_plan_mode、exit_plan_mode。
+有待办时会显示在输入框上方。Shift+Tab / 完整 picker 留到 L6。
 """
 
 
@@ -40,6 +41,8 @@ class App:
         paths: AppPaths,
         sink: EventSink,
         approval: ApprovalPort | None = None,
+        ask_user: AskUserPort | None = None,
+        plan_approval: PlanApprovalPort | None = None,
     ) -> None:
         self.settings = settings
         self.paths = paths
@@ -53,6 +56,13 @@ class App:
         self._job_registry = JobRegistry(self.session.session_id, root=paths.home)
         self._permission_state = PermissionState()
         self._approval = approval
+        self._ask_user = ask_user
+        self._plan_approval = plan_approval
+        self._tasks_store = TasksStore(
+            self.session.session_id,
+            root=paths.tasks_dir(self.session.session_id),
+        )
+        paths.plans_dir().mkdir(parents=True, exist_ok=True)
         registry = bootstrap_tools()
         self._self_checks = registry.self_checks()
         self._runner = PydanticAgentRunner(
@@ -83,9 +93,19 @@ class App:
             settings=self.settings,
             sink=self.sink,
             classifier=classify,
+            tasks_store=self._tasks_store,
+            plan_file=self.paths.plan_file(self.session.session_id),
+            ask_user=self._ask_user,
+            plan_approval=self._plan_approval,
         )
         await self._runner.run_turn(text, self.session, ctx)
         return "ok"
+
+    def task_panel_text(self) -> str:
+        store = getattr(self, "_tasks_store", None)
+        if store is None:
+            return ""
+        return store.format_panel()
 
     def close(self) -> None:
         registry = getattr(self, "_job_registry", None)
