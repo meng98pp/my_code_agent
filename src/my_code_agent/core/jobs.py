@@ -38,6 +38,7 @@ def _new_job_id(prefix: str) -> str:
 
 @dataclass
 class Job:
+    """一条后台任务。notified 表示结束摘要是否已交给下一轮模型。"""
     id: str
     kind: JobKind
     description: str
@@ -66,6 +67,7 @@ class Job:
         return text
 
     def push_event(self, line: str) -> None:
+        """monitor 行缓冲；超窗口则只计数丢弃，避免刷爆下一轮 prompt。"""
         now = time.monotonic()
         if now - self.window_start >= EVENT_WINDOW:
             self.window_start = now
@@ -79,14 +81,17 @@ class Job:
 
 
 class JobRegistry:
+    """会话级 job 表。日志写在 CODE_AGENT_HOME/jobs/<session_id>/。"""
+
     def __init__(self, session_id: str, root: Path) -> None:
         self.session_id = session_id
+        self.root = Path(root)
         self._jobs: dict[str, Job] = {}
-        self._jobs_dir = Path(root) / "jobs" / session_id
+        self._jobs_dir = self.root / "jobs" / session_id
         self._watchers: set[asyncio.Task] = set()
 
     async def spawn_shell(self, command: str, background: bool = True, cwd: str | None = None) -> Job:
-        #创建一个后台job，交互式进程
+        """stdout/stderr 合进日志文件；foreground 由调用方自己 wait。"""
         job_id = _new_job_id("b")
         self._jobs_dir.mkdir(parents=True, exist_ok=True)
         log_path = self._jobs_dir / f"{job_id}.log"
@@ -97,8 +102,8 @@ class JobRegistry:
             stderr=subprocess.STDOUT,
             cwd=cwd or os.getcwd(),
             **_process_group_kwargs(),
-        )#创建一个交互式进程
-        pid = proc.pid#获取进程ID
+        )
+        pid = proc.pid
         job = Job(
             id=job_id,
             kind="shell",
@@ -108,13 +113,13 @@ class JobRegistry:
             kill_func=lambda: _kill_process_tree(pid),
         )
         self._jobs[job_id] = job
-        watcher = asyncio.create_task(self._watch_shell(job, proc, log_file))#监视进程
+        watcher = asyncio.create_task(self._watch_shell(job, proc, log_file))
         self._watchers.add(watcher)
         watcher.add_done_callback(self._watchers.discard)
         return job
 
     async def _watch_shell(self, job: Job, proc: asyncio.subprocess.Process, log_file) -> None:
-        returncode = await proc.wait()#等待进程结束
+        returncode = await proc.wait()
         log_file.close()
         if job.status == "killed":
             return
@@ -122,6 +127,7 @@ class JobRegistry:
         job.status = "completed" if returncode == 0 else "failed"
 
     async def spawn_agent(self, description: str, run: Callable[[Job], Awaitable[None]]) -> Job:
+        """后台跑子 Agent；run 通常是 lambda job: run_subagent(...)。"""
         job_id = _new_job_id("a")
         self._jobs_dir.mkdir(parents=True, exist_ok=True)
         log_path = self._jobs_dir / f"{job_id}.log"
@@ -149,6 +155,7 @@ class JobRegistry:
             job.status = status
 
     async def spawn_monitor(self, command: str, description: str, timeout: float | None) -> Job:
+        """按行推事件给下一轮模型；超限或超时会停进程。"""
         job_id = _new_job_id("m")
         self._jobs_dir.mkdir(parents=True, exist_ok=True)
         log_path = self._jobs_dir / f"{job_id}.log"
@@ -248,6 +255,7 @@ class JobRegistry:
         return True
 
     def pop_unnotified(self) -> list[Job]:
+        """取出尚未告知模型的已结束后台 job（L6 注入 <task-notification>）。"""
         done = [
             job
             for job in self._jobs.values()
@@ -258,6 +266,7 @@ class JobRegistry:
         return done
 
     def pop_events(self) -> list[tuple[Job, list[str], int]]:
+        """取出 monitor 积压行；调用方负责拼进下一轮系统消息。"""
         out: list[tuple[Job, list[str], int]] = []
         for job in self._jobs.values():
             if not job.pending_events and not job.dropped_events:
@@ -275,6 +284,7 @@ class JobRegistry:
 
 
 def _process_group_kwargs() -> dict:
+    """独立进程组，kill 时能打到整棵树。"""
     if os.name == "nt":
         return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
     return {"start_new_session": True}

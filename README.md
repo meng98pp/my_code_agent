@@ -57,4 +57,5 @@ python -m unittest tests.test_l3c_command_policy tests.test_l3c_jobs -v
 | L3b write/edit + undo | 完成 |
 | L3c shell + jobs | 完成 |
 | L3d 五档权限 | 完成 |
-| L3e tasks / 提问 / plan | 本层 |
+| L3e tasks / 提问 / plan | 完成 |
+| L3f 子 Agent / review | 本层 |

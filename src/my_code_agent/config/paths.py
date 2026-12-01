@@ -18,6 +18,7 @@ def repository_root() -> Path:
 
 
 def default_home() -> Path:
+    """未设 CODE_AGENT_HOME 时用仓库 `.data`，不用用户主目录。"""
     return repository_root() / ".data"
 
 
@@ -72,3 +73,6 @@ class AppPaths:
 
     def plan_file(self, session_id: str) -> Path:
         return self.plans_dir() / f"{session_id}.md"
+
+    def reviews_dir(self) -> Path:
+        return self.home / "reviews"

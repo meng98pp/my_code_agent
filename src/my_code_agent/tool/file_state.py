@@ -7,6 +7,8 @@ from typing import Any
 
 
 class ReadFileState:
+    """按绝对路径记住上次读到的切片与 mtime，给 edit/write 做新鲜度检查。"""
+
     def __init__(self) -> None:
         self._state: dict[str, dict[str, Any]] = {}
 

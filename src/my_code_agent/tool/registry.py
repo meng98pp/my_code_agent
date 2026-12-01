@@ -29,6 +29,7 @@ class ToolRegistry:
         return {spec.name: spec.self_check for spec in self._specs.values() if spec.self_check}
 
     def as_pydantic_tools(self) -> list[Any]:
+        """交给 pydantic-ai。LLM 看到的参数/说明来自 handler 的类型注解和 docstring，不是 ToolSpec.description。"""
         from pydantic_ai import Tool
 
         return [

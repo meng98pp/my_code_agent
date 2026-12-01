@@ -15,10 +15,14 @@ INSTRUCTIONS = (
     "三步以上的工作用 task_create 拆待办，开工改 in_progress，做完立刻 completed。"
     "需求有歧义或多种实现要选时用 ask_user_question，不要自己猜。"
     "复杂实现先 enter_plan_mode：除 plan 文件外只读；写好计划后 exit_plan_mode 请用户审批，不要用文字问「计划可以吗」。"
+    "独立调查或子任务用 run_agent 派出；focus_paths 只传路径，parent_summary 不要贴整段对话。"
+    "子 Agent 完成后通知里的 <result> 是 JSON。若出现 <degraded>true</degraded>，必须你接手或 ask_user_question，禁止用同一个 goal 立刻再派。"
+    "改完代码可用 review_code 做只读审查。"
 )
 
 
 def render_project_context() -> str:
+    """每轮动态拼进 instructions：cwd / OS / 日期。"""
     import os
     import platform
     from datetime import date

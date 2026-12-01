@@ -18,6 +18,7 @@ PLAN: PermissionMode = "plan"
 AUTO: PermissionMode = "auto"
 BYPASS: PermissionMode = "bypass"
 
+# 任何模式下自动放行（不改用户工程）。task_* 只写数据根下的待办。
 READONLY_TOOLS = {
     "read_file",
     "load_skill",
@@ -48,7 +49,7 @@ class PermissionState:
     """模式跨会话保持；session_allowed 在 /new 时应清空（L5）。"""
 
     mode: PermissionMode = DEFAULT
-    pre_plan_mode: PermissionMode = DEFAULT
+    pre_plan_mode: PermissionMode = DEFAULT  # 退出 plan 时切回这里
     session_allowed: set[str] = field(default_factory=set)
 
     def set_mode(self, mode: str) -> PermissionMode:
@@ -78,7 +79,7 @@ def compute_decision(
     self_checks: Mapping[str, SelfCheck] | None = None,
     memory_root: Path | None = None,
 ) -> PermissionDecision:
-    """当前模式下对一次调用给出 allow / ask / deny。硬卡口 deny 永远最先。"""
+    """当前模式下对一次调用给出 allow / ask / deny。顺序：硬卡口 → 自检 → 模式 → 白名单。"""
     mapped = dict(args)
     hard = _hard_policy(tool_name, mapped, roots)
     if hard is not None:
@@ -152,6 +153,7 @@ def _hard_policy(
     args: dict[str, Any],
     roots: list[Path] | None,
 ) -> PermissionDecision | None:
+    """bypass 也挡不住：破坏性命令、工作区外写入。返回 None 表示交给模式规则。"""
     if tool_name in ("run_command", "monitor"):
         verdict = evaluate_command(str(args.get("command", "")))
         if verdict.action == "deny":

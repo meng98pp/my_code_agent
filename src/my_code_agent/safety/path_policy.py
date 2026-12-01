@@ -41,6 +41,7 @@ def check_write(
     data_home: Path | None = None,
     memory_root: Path | None = None,
 ) -> PermissionDecision:
+    """工作区外写入一律 deny，供硬卡口使用。"""
     if not (path or "").strip():
         return PermissionDecision("deny", "deny:empty_path", "写入路径为空")
     try:

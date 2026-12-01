@@ -65,6 +65,7 @@ def build_transcript(messages: Sequence[Any], tool_name: str, args: Mapping[str,
 
 
 def parse_verdict(raw: str) -> dict[str, Any]:
+    """缺字段或非 JSON 由调用方当成 error，关卡 fail-closed。"""
     verdict = json.loads(raw)
     return {
         "should_block": bool(verdict["should_block"]),

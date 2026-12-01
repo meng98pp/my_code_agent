@@ -14,6 +14,7 @@ def build_model_settings(settings: Settings) -> ModelSettings | None:
 
 
 def build_chat_model(settings: Settings) -> OpenAIChatModel:
+    """DeepSeek 走专用 provider，其余按 OpenAI 兼容接口。"""
     require_api_key(settings)
     base = (settings.base_url or "").rstrip("/")
     if "deepseek.com" in base:

@@ -101,21 +101,23 @@ def read_file(
 
 
 def _require_fresh_read(state: ReadFileState, path: str, *, overwrite: bool = False) -> dict[str, Any]:
+    """先读后改：没读过、磁盘上已被别人改过，都 ModelRetry 让模型重读。"""
     record = state.get(path)
     if record is None:
         if overwrite:
             raise ModelRetry(f"{path} 已存在，覆盖前请先用 read_file 读一遍，确认不会误删内容")
         raise ModelRetry(f"还没读过 {path}，请先用 read_file 读取它，再基于真实内容编辑")
     try:
-        current_mtime = os.path.getmtime(path)#获取文件的修改时间
+        current_mtime = os.path.getmtime(path)
     except FileNotFoundError as exc:
         raise ModelRetry(f"{path} 已不存在，无法写入") from exc
-    if current_mtime > record["timestamp"]:#如果文件的修改时间大于记录的修改时间，则认为文件被改动过
+    if current_mtime > record["timestamp"]:
         raise ModelRetry(f"{path} 在你读取之后被改动过，请重新 read_file 再写入")
     return dict(record)
 
 
 def _commit_write(ctx: RunContext[Any], path: str, content: str, tool: str) -> None:
+    """写盘前备份；失败则 rollback。成功后登记，供 /undo。"""
     history = getattr(ctx.deps, "file_history", None)
     op = None
     if history is not None:

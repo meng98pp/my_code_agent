@@ -13,7 +13,11 @@ ToolHandler = Callable[..., Any | Awaitable[Any]]
 
 @dataclass(frozen=True)
 class ToolSpec:
-    """一条可注册工具的元数据。"""
+    """一条可注册工具的元数据。
+
+    sequential=True 时同一轮多个 tool call 串行。self_check 在权限规则里先于模式判断。
+    description 仅给人看；模型 schema 以 handler 签名为准。
+    """
 
     name: str
     handler: ToolHandler
@@ -55,7 +59,7 @@ class ToolContext(Protocol):
 
 @dataclass
 class AgentDeps:
-    """每轮注入给 pydantic-ai 的依赖。L3a 先对齐字段；tasks/jobs 等后续切片再填实现。"""
+    """每轮注入给 pydantic-ai 的依赖。可变会话对象挂在 App 上，这里只是引用。"""
 
     session_id: str
     read_file_state: Any
@@ -77,3 +81,6 @@ class AgentDeps:
     classifier: Any = None
     ask_user: Any = None
     plan_approval: Any = None
+    dispatch_ledger: Any = None
+    approval_queue: Any = None
+    catalog: Any = None

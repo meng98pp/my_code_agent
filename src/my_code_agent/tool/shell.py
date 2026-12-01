@@ -54,10 +54,10 @@ async def run_command(
     verdict = evaluate_command(command)
     if verdict.action == "deny":
         return f"拒绝执行：{verdict.reason}"
-    registry = ctx.deps.job_registry#获取job注册表
+    registry = ctx.deps.job_registry
     if registry is None:
         raise ModelRetry("当前会话没有 job 注册表，无法执行命令")
-    job = await registry.spawn_shell(command, background=run_in_background, cwd=os.getcwd())#创建一个后台job，交互式进程
+    job = await registry.spawn_shell(command, background=run_in_background, cwd=os.getcwd())
     if run_in_background:
         return _background_notice(job, f"已放入后台运行，job id: {job.id}")
 

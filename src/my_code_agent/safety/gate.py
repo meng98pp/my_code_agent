@@ -31,19 +31,7 @@ async def apply_tool_permission(
     args: Any,
     handler: Callable[[Any], Awaitable[Any]],
 ) -> Any:
-    """
-    工具执行前的统一关卡。
-    Args:
-        deps: 依赖对象
-        messages: 消息
-        tool_name: 工具名
-        args: 参数
-        handler: 处理函数
-    Returns:
-        Any: 处理结果
-    Raises:
-        Exception: 处理过程中发生的异常
-    """
+    """执行前关卡：deny/ask 直接返回字符串当 tool result；allow 才调用 handler。"""
     args_map = _as_dict(args)
     state: PermissionState = getattr(deps, "permission_state", None) or PermissionState()
     decision = compute_decision(
@@ -60,6 +48,7 @@ async def apply_tool_permission(
     if decision.action == "deny":
         return denial_message(tool_name, decision)
 
+    # auto：旁路 LLM 审查；出错不放行，落到下面的人工审批
     if decision.action == "ask" and state.mode == AUTO:
         _emit(sink, f"正在请 LLM 审查 {tool_name}...")
         classify_fn = getattr(deps, "classifier", None)
@@ -95,7 +84,8 @@ async def apply_tool_permission(
             )
 
     if decision.action == "ask":
-        port = getattr(deps, "approval", None)#getattr(deps, "approval", None)获取deps对象的approval属性，如果属性不存在，则返回None
+        # 主 Agent 是 stdin；子 Agent 是 ApprovalQueue（BoundSubApproval）
+        port = getattr(deps, "approval", None)
         if port is None:
             return denial_message(
                 tool_name,
@@ -125,6 +115,7 @@ async def _execute(
     handler: Callable[[Any], Awaitable[Any]],
     decision: PermissionDecision,
 ) -> Any:
+    """放行后才进入真正的工具函数（或子 Agent 包过的 tracked handler）。"""
     if hasattr(deps, "last_decision_source"):
         deps.last_decision_source = decision.rule or ""
     return await handler(args)

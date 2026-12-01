@@ -8,17 +8,12 @@ from my_code_agent.safety.gate import apply_tool_permission
 
 
 def permission_hooks() -> Hooks:
+    """主 Agent 的 wrap_tool_execute：框架在真正跑工具前调用。"""
     hooks = Hooks()
 
     @hooks.on.tool_execute
     async def _check_permission(ctx, *, call, tool_def, args, handler):
-        """
-        ctx:这一轮 RunContext，里面有 deps、messages
-        call: 模型发出的这次 tool call（含 tool_name）
-        tool_def: 工具 schema，关卡没用
-        args: 已校验的参数
-        handler: 下一层执行函数，不是 run_command 本身
-        """
+        # handler 是框架包好的「继续执行」；不调用它就等于拦住这次 tool call
         return await apply_tool_permission(
             ctx.deps,
             getattr(ctx, "messages", None),

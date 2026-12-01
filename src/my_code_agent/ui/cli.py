@@ -25,7 +25,7 @@ def main() -> None:
         print(str(exc), file=sys.stderr)
         raise SystemExit(2) from exc
 
-    print(f"my_code_agent L3e  {settings.model}")
+    print(f"my_code_agent L3f  {settings.model}")
     opts = settings.model_request_options()
     if opts:
         bits = "  ".join(f"{k}={v}" for k, v in opts.items())
@@ -41,6 +41,7 @@ def main() -> None:
 
 
 async def _loop(settings, paths) -> None:
+    """提示符前先消化子 Agent 审批，并打印未完成待办。"""
     app = App(
         settings,
         paths,
@@ -52,6 +53,7 @@ async def _loop(settings, paths) -> None:
     try:
         while True:
             try:
+                await app.flush_sub_approvals()#等待子agent的冒泡ask审批结果
                 panel = app.task_panel_text()
                 if panel:
                     print(panel)
@@ -59,7 +61,7 @@ async def _loop(settings, paths) -> None:
             except EOFError:
                 print()
                 return
-            action = await app.handle_line(line)
+            action = await app.handle_line(line)#处理一轮用户输入
             if action == "exit":
                 return
     finally:

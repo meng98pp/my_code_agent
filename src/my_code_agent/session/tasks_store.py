@@ -30,6 +30,8 @@ class Task:
 
 
 class TasksStore:
+    """内存 + 每条 JSON。id 单调递增，删除不复用（highwatermark）。"""
+
     def __init__(self, session_id: str, *, root: Path) -> None:
         self.session_id = session_id
         self.dir = Path(root)

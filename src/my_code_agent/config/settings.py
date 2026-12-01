@@ -80,6 +80,8 @@ class TomlFileSource(PydanticBaseSettingsSource):
 
 
 class Settings(BaseSettings):
+    """环境变量 + 仓库/用户 toml。字段别名见 validation_alias。"""
+
     model_config = SettingsConfigDict(
         extra="ignore",
         case_sensitive=False,

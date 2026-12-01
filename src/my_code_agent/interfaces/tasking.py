@@ -172,6 +172,7 @@ class DispatchLedger:
 
 
 def render_prompt(spec: TaskSpec) -> str:
+    """子 Agent 唯一用户消息：任务 + 路径句柄 + 要求的 JSON 形状。"""
     schema = REPORT_SCHEMAS.get(spec.agent_type, REPORT_SCHEMAS["general"])
     parts = [f"# 任务\n{spec.goal}"]
     if spec.question:
@@ -193,6 +194,7 @@ def render_prompt(spec: TaskSpec) -> str:
 
 
 def extract_json(text: str) -> dict | None:
+    """从最后一条模型输出里抠 JSON 对象；失败返回 None（走降级报告）。"""
     if not text or not text.strip():
         return None
     raw = text.strip()
@@ -275,6 +277,7 @@ def normalize_report(
 
 
 def finalize_output(agent_type: str, raw: str, runtime: SubagentRuntime) -> str:
+    """熔断或解析失败也给出合法 JSON，写入 job.result 给主 Agent。"""
     if runtime.degraded:
         return json.dumps(runtime.degraded_report(), ensure_ascii=False, indent=2)
     parsed = extract_json(raw or "")

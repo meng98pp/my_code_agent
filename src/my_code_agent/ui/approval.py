@@ -1,4 +1,4 @@
-"""L3d 用 stdin 做 once/always/deny。完整 picker 留到 L6。"""
+"""L3d 用 stdin 做审批操作 once/always/deny。完整 picker 留到 L6。"""
 
 from __future__ import annotations
 
@@ -11,9 +11,16 @@ from my_code_agent.safety.permissions import format_call
 
 
 class StdinApproval:
-    async def prompt(self, tool_name: str, args: Mapping[str, Any]) -> ApprovalChoice:
+    """主循环占用 stdin；子 Agent 不要直接用这个，走 ApprovalQueue。"""
+    async def prompt(
+        self,
+        tool_name: str,
+        args: Mapping[str, Any],
+        requester: str = "",
+    ) -> ApprovalChoice:
+        lead = requester or "是否允许执行"
         question = (
-            f"是否允许执行 {format_call(tool_name, args)}？\n"
+            f"{lead} {format_call(tool_name, args)}？\n"
             "  1. 允许\n"
             f"  2. 允许，且本会话不再询问 {tool_name}\n"
             "  3. 拒绝\n"

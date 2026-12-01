@@ -31,6 +31,8 @@ class NullEventSink:
 
 
 class PydanticAgentRunner:
+    """观察 pydantic-ai 的 iter 循环：流式打印节点，不自己调度工具。"""
+
     def __init__(self, agent: Agent, sink: EventSink | None = None) -> None:
         self._agent = agent
         self._sink: EventSink = sink or NullEventSink()
@@ -41,6 +43,7 @@ class PydanticAgentRunner:
         session: Session,
         ctx: ToolContext,
     ) -> AgentTurnResult:
+        """跑完一轮 ReAct（模型 ↔ 工具直到 End），把新 history 写回 session。"""
         streamed_model = False
         async with self._agent.iter(
             user_input,
@@ -142,7 +145,12 @@ class PydanticAgentRunner:
             )
 
 
-def build_agent(settings, tools: Sequence[Any] | None = None) -> Agent:
+def build_agent(
+    settings,
+    tools: Sequence[Any] | None = None,
+    agent_listing: Any = None,
+) -> Agent:
+    """装配主 Agent：静态 instructions + 动态环境/子 Agent 名单 + 权限 hook。"""
     model = build_chat_model(settings)
     agent = Agent(
         model,
@@ -151,11 +159,15 @@ def build_agent(settings, tools: Sequence[Any] | None = None) -> Agent:
         tools=list(tools or ()),
         deps_type=AgentDeps,
         capabilities=[permission_hooks()],
-    )#hooks登记
+    )
 
     @agent.instructions
     def project_context() -> str:
-        return render_project_context()
+        text = render_project_context()
+        listing = agent_listing() if callable(agent_listing) else ""
+        if listing:
+            text += "\n\n可用的子 Agent 类型（用 run_agent 派出）：\n" + listing
+        return text
 
     return agent
 

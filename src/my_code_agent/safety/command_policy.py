@@ -74,6 +74,7 @@ _DENY_RULES: list[tuple[str, re.Pattern[str], str]] = [
 
 
 def evaluate_command(command: str) -> PermissionDecision:
+    """deny 优先；确认只读且无元字符才 allow；其余 ask。"""
     text = command or ""
     for name, pattern, reason in _DENY_RULES:
         if pattern.search(text):

@@ -27,6 +27,8 @@ class FileOperation:
 
 
 class FileHistory:
+    """每次 write/edit 先 copy 到 file-history；/undo 只回滚最近一次已提交操作。"""
+
     def __init__(self, session_id: str, root: Path) -> None:
         self.session_id = session_id
         self.dir = Path(root) / "file-history" / session_id
