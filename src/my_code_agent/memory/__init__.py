@@ -1,4 +1,13 @@
-"""长期记忆存储、BM25 索引、召回与后台整理。
+"""长期记忆存储、BM25 索引、召回。fork 装配在 core。记忆根来自 config。"""
 
-不重导出子模块，避免循环导入。记忆根来自 config，不写死用户主目录。
-"""
+from .index import MemoryIndex, tokenize
+from .recall import inject_memories
+from .store import FileMemoryStore, truncate_content
+
+__all__ = [
+    "FileMemoryStore",
+    "MemoryIndex",
+    "inject_memories",
+    "tokenize",
+    "truncate_content",
+]

@@ -1,4 +1,4 @@
-"""一轮输入的编排。L3g 接入 Skill / MCP；仍无压缩 / @ / 记忆 / jsonl。"""
+"""一轮输入的编排。L4 接入记忆召回与 fork；仍无压缩 / @ / jsonl。"""
 
 from __future__ import annotations
 
@@ -15,6 +15,11 @@ from my_code_agent.interfaces.session_types import Session
 from my_code_agent.interfaces.tasking import DispatchLedger
 from my_code_agent.interfaces.tools import AgentDeps
 from my_code_agent.llm.classifier import classify
+from my_code_agent.memory.index import MemoryIndex
+from my_code_agent.memory.instructions import render_memory_instructions
+from my_code_agent.memory.policy import touch_session_marker
+from my_code_agent.memory.recall import inject_memories
+from my_code_agent.memory.store import FileMemoryStore
 from my_code_agent.safety.path_policy import writable_roots
 from my_code_agent.safety.permissions import MODE_LABELS, PermissionState
 from my_code_agent.session import FileHistory, TasksStore
@@ -24,10 +29,11 @@ from my_code_agent.tool.skills import SkillCatalog
 
 from .approvals import ApprovalQueue
 from .jobs import JobRegistry
+from .memory_bg import MemoryBackground
 
 TurnAction = Literal["ok", "exit", "continue"]
 
-HELP_TEXT = """可用命令（L3g）：
+HELP_TEXT = """可用命令（L4）：
   /help    显示本说明
   /exit    退出
   /undo    撤销最近一次 write_file / edit_file
@@ -35,7 +41,9 @@ HELP_TEXT = """可用命令（L3g）：
   /mode    循环切换权限；也可 /mode default|acceptEdits|plan|auto|bypass
   /agents  列出可派出的子 Agent 类型
   /mcp     查看 MCP server 状态与工具名
-本层另有 load_skill、run_agent、review_code。MCP 挂掉不影响内置工具。
+  /memory  列出记忆条目
+  /dream   立即整理记忆
+记忆按项目落在配置的记忆根下；MEMORY.md 不会整份注入 system。
 """
 
 
@@ -82,6 +90,16 @@ class App:
             project_config=Path.cwd() / ".mcp.json",
             log_dir=paths.mcp_logs_dir(),
         )
+        self._memory_store = FileMemoryStore(paths.memory_dir())
+        self._memory_store.ensure_memory_dir()
+        self._memory_index = MemoryIndex()
+        touch_session_marker(paths.project_dir(), self.session.session_id)
+        self._memory_bg = MemoryBackground(
+            settings=settings,
+            store=self._memory_store,
+            sink=sink,
+            project_dir=paths.project_dir(),
+        )
         registry = bootstrap_tools()
         self._self_checks = registry.self_checks()
         # Agent 只建一次；每轮通过 deps 注入本会话状态
@@ -91,6 +109,7 @@ class App:
                 tools=registry.as_pydantic_tools(),
                 agent_listing=self._catalog.format_listing,
                 skill_listing=self._skill_catalog.format_listing,
+                memory_instructions=lambda: render_memory_instructions(self._memory_store),
             ),
             sink=sink,
         )
@@ -101,6 +120,9 @@ class App:
         if not text:
             return "continue"
         if text.startswith("/"):
+            if text == "/dream" or text.startswith("/dream "):
+                await self._dream()
+                return "continue"
             return self._handle_command(text)
         # 每轮 new 一份 deps；ReadFileState / jobs / 权限等对象挂在 App 上跨轮存活
         ctx = AgentDeps(
@@ -134,7 +156,21 @@ class App:
                 else None
             ),
         )
-        await self._runner.run_turn(text, self.session, ctx)
+        store = getattr(self, "_memory_store", None)
+        index = getattr(self, "_memory_index", None)
+        if store is not None and index is not None:
+            await inject_memories(
+                text,
+                self.session,
+                store,
+                index,
+                settings=self.settings,
+                sink=self.sink,
+            )
+        result = await self._runner.run_turn(text, self.session, ctx)
+        bg = getattr(self, "_memory_bg", None)
+        if bg is not None:
+            bg.schedule(self.session.history, result.new_messages, self.session.session_id)
         await self.flush_sub_approvals()  # 本轮内子 Agent 排队的审批，现在才问人
         return "ok"
 
@@ -188,6 +224,9 @@ class App:
             return "continue"
         if name == "mcp":
             self._mcp()
+            return "continue"
+        if name == "memory":
+            self._memory()
             return "continue"
         self.sink.emit(
             AgentEvent(
@@ -256,6 +295,28 @@ class App:
         registry = getattr(self, "_mcp_registry", None)
         text = registry.format_status() if registry is not None else "未配置任何 MCP server。"
         self.sink.emit(AgentEvent(kind=EVENT_TEXT, text=text))
+
+    def _memory(self) -> None:
+        from my_code_agent.interfaces.events import EVENT_TEXT, AgentEvent
+
+        store = getattr(self, "_memory_store", None)
+        listing = store.format_listing() if store is not None else "记忆尚未初始化"
+        self.sink.emit(AgentEvent(kind=EVENT_TEXT, text=listing))
+
+    async def _dream(self) -> None:
+        from my_code_agent.interfaces.events import EVENT_TEXT, AgentEvent
+
+        bg = getattr(self, "_memory_bg", None)
+        if bg is None:
+            self.sink.emit(AgentEvent(kind=EVENT_TEXT, text="记忆后台未初始化"))
+            return
+        note = await bg.dream(self.session.history, force=True, session_id=self.session.session_id)
+        self.sink.emit(AgentEvent(kind=EVENT_TEXT, text=note or "已触发整理"))
+
+    async def drain_memory(self) -> None:
+        bg = getattr(self, "_memory_bg", None)
+        if bg is not None:
+            await bg.drain()
 
     async def flush_sub_approvals(self) -> None:
         """把子 Agent 冒泡的 ask 用主界面 stdin 问完，结果写回 future。"""

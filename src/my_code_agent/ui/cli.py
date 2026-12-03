@@ -25,13 +25,13 @@ def main() -> None:
         print(str(exc), file=sys.stderr)
         raise SystemExit(2) from exc
 
-    print(f"my_code_agent L3g  {settings.model}")
+    print(f"my_code_agent L4  {settings.model}")
     opts = settings.model_request_options()
     if opts:
         bits = "  ".join(f"{k}={v}" for k, v in opts.items())
         print(f"模型参数：{bits}")
     print(f"数据根：{paths.home}")
-    print(f"记忆目录（本层不创建）：{paths.memory_dir()}")
+    print(f"记忆目录：{paths.memory_dir()}")
     print("权限：/mode 切换（Shift+Tab 留到 L6）")
     print("输入 /help 查看命令，/exit 退出。\n")
     try:
@@ -68,5 +68,6 @@ async def _loop(settings, paths) -> None:
             if action == "exit":
                 return
     finally:
+        await app.drain_memory()
         await app.shutdown_mcp()
         app.close()

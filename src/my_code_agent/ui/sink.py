@@ -5,6 +5,7 @@ from __future__ import annotations
 from my_code_agent.interfaces.events import (
     EVENT_ERROR,
     EVENT_PERMISSION,
+    EVENT_REMINDER,
     EVENT_TEXT,
     EVENT_THINKING,
     EVENT_TOOL_CALL,
@@ -31,6 +32,9 @@ class ConsoleSink:
             return
         if event.kind == EVENT_PERMISSION:
             print(f"permission: {event.text}")
+            return
+        if event.kind == EVENT_REMINDER:
+            print(f"memory: {event.text}")
             return
         if event.kind == EVENT_TOOL_CALL:
             print(f"tool_call: {event.tool_name}")

@@ -155,8 +155,9 @@ def build_agent(
     tools: Sequence[Any] | None = None,
     agent_listing: Any = None,
     skill_listing: Any = None,
+    memory_instructions: Any = None,
 ) -> Agent:
-    """装配主 Agent：静态 instructions + 动态环境/子 Agent 名单/Skill 名单 + 权限 hook。"""
+    """装配主 Agent：静态人设 + 环境/子 Agent/Skill/记忆目录提示（不含 MEMORY.md 全文）。"""
     model = build_chat_model(settings)
     agent = Agent(
         model,
@@ -176,6 +177,9 @@ def build_agent(
         skills = skill_listing() if callable(skill_listing) else ""
         if skills:
             text += "\n\n" + skills
+        memory = memory_instructions() if callable(memory_instructions) else ""
+        if memory:
+            text += "\n\n" + memory
         return text
 
     return agent
