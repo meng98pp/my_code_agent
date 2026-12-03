@@ -88,3 +88,4 @@ class AgentDeps:
     mcp_toolsets: Any = None
     api_calls: Any = None
     audit_root: Path | None = None
+    trace: Any = None

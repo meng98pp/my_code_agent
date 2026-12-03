@@ -30,7 +30,7 @@ from my_code_agent.memory.store import FileMemoryStore
 from my_code_agent.safety.audit import format_recent, read_recent
 from my_code_agent.safety.path_policy import writable_roots
 from my_code_agent.safety.permissions import MODE_LABELS, PermissionState
-from my_code_agent.session import FileHistory, SessionStore, TasksStore
+from my_code_agent.session import CallTrace, FileHistory, SessionStore, TasksStore
 from my_code_agent.tool import ReadFileState, bootstrap_tools
 from my_code_agent.tool.mcp import McpRegistry
 from my_code_agent.tool.skills import SkillCatalog
@@ -58,7 +58,8 @@ HELP_TEXT = """可用命令（L5）：
   /mcp          查看 MCP server 状态与工具名
   /memory       列出记忆条目
   /dream        立即整理记忆
-会话与审计落在 CODE_AGENT_HOME 下按工作目录隔离；MEMORY.md 不会整份注入 system。
+会话、审计、调用链落在 CODE_AGENT_HOME 下按工作目录隔离；MEMORY.md 不会整份注入 system。
+调用链：traces/<session_id>.jsonl（模型请求/响应、工具调用/结果，一步一行）。
 """
 
 
@@ -103,6 +104,7 @@ class App:
             project_dir=paths.project_dir(),
         )
         self._store = SessionStore(paths.project_dir())
+        self._trace = CallTrace(paths.project_dir(), session_id="")
         self._api_calls: list = []
         listing_roots = [
             paths.skills_dir(),
@@ -136,6 +138,7 @@ class App:
         self._tasks_store = TasksStore(session_id, root=self.paths.tasks_dir(session_id))
         self.paths.plans_dir().mkdir(parents=True, exist_ok=True)
         self._api_calls = []
+        self._trace.rebind(session_id)
         self._permission_state.clear_session_allowed()
         touch_session_marker(self.paths.project_dir(), session_id)
 
@@ -215,6 +218,7 @@ class App:
             ),
             api_calls=self._api_calls,
             audit_root=self.paths.project_dir(),
+            trace=self._trace,
         )
 
     def task_panel_text(self) -> str:
@@ -324,6 +328,7 @@ class App:
                 f"权限模式：{mode}（{MODE_LABELS.get(mode, mode)}）",
                 f"自动压缩失败：{self.session.compact_failures}",
                 f"消息条数：{len(self.session.history)}",
+                f"调用链：{self.paths.project_dir() / 'traces' / f'{self.session.session_id}.jsonl'}",
                 "MCP（进程级，/new 与 /resume 不重连）：",
                 mcp_line,
             ]

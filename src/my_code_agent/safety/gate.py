@@ -9,6 +9,7 @@ from typing import Any
 from my_code_agent.interfaces.events import EVENT_PERMISSION, AgentEvent
 from my_code_agent.interfaces.permissions import PermissionDecision
 from my_code_agent.safety import audit
+from my_code_agent.session.trace import emit_tool_call, emit_tool_result
 from my_code_agent.safety.permissions import (
     AUTO,
     PermissionState,
@@ -84,6 +85,7 @@ async def apply_tool_permission(
     sink = getattr(deps, "sink", None)
     classifier_info: dict | None = None
     human: str | None = None
+    emit_tool_call(deps, tool_name, args_map)
 
     if decision.action == "deny":
         _write_audit(
@@ -95,7 +97,9 @@ async def apply_tool_permission(
             human=None,
             executed=False,
         )
-        return denial_message(tool_name, decision)
+        msg = denial_message(tool_name, decision)
+        emit_tool_result(deps, tool_name, executed=False, result=msg)
+        return msg
 
     if decision.action == "ask" and state.mode == AUTO:
         _emit(sink, f"正在请 LLM 审查 {tool_name}...")
@@ -141,11 +145,13 @@ async def apply_tool_permission(
                 human=None,
                 executed=False,
             )
-            return (
+            msg = (
                 f"安全检查拦截了这次 {tool_name} 调用，没有执行。"
                 f"拦截理由：{verdict.get('reason', '')}。"
                 "不要尝试绕过拦截，请停下来向用户说明情况，由用户决定接下来该怎么做。"
             )
+            emit_tool_result(deps, tool_name, executed=False, result=msg)
+            return msg
 
     if decision.action == "ask":
         port = getattr(deps, "approval", None)
@@ -160,7 +166,9 @@ async def apply_tool_permission(
                 human=None,
                 executed=False,
             )
-            return denial_message(tool_name, denied)
+            msg = denial_message(tool_name, denied)
+            emit_tool_result(deps, tool_name, executed=False, result=msg)
+            return msg
         choice = await port.prompt(tool_name, args_map)
         human = choice
         if choice == "always":
@@ -185,10 +193,12 @@ async def apply_tool_permission(
             human=human,
             executed=False,
         )
-        return (
+        msg = (
             f"用户拒绝了对 {tool_name} 的调用，这次调用没有执行。"
             "请停下手上的事，等用户告诉你接下来该怎么做。"
         )
+        emit_tool_result(deps, tool_name, executed=False, result=msg)
+        return msg
 
     return await _execute(deps, tool_name, args, args_map, handler, decision, classifier_info, human)
 
@@ -219,6 +229,7 @@ async def _execute(
         executed=True,
         op_id=getattr(deps, "last_op_id", None),
     )
+    emit_tool_result(deps, tool_name, executed=True, result=result)
     return result
 
 

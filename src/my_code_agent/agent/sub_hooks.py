@@ -6,11 +6,22 @@ from pydantic_ai.capabilities import Hooks
 
 from my_code_agent.interfaces.tasking import SubagentCircuitOpen
 from my_code_agent.safety.gate import apply_tool_permission
+from my_code_agent.session.trace import emit_model_request, emit_model_response, emit_tool_result
 
 
 def subagent_hooks() -> Hooks:
     """与主 hook 共用权限关卡，额外把成功/失败记进 SubagentRuntime 以便熔断。"""
     hooks = Hooks()
+
+    @hooks.on.before_model_request
+    async def _trace_request(ctx, request_context):
+        emit_model_request(getattr(ctx, "deps", None), request_context)
+        return request_context
+
+    @hooks.on.after_model_request
+    async def _trace_response(ctx, *, request_context, response):
+        emit_model_response(getattr(ctx, "deps", None), response)
+        return response
 
     @hooks.on.tool_execute
     async def _check_permission(ctx, *, call, tool_def, args, handler):
@@ -48,6 +59,8 @@ def subagent_hooks() -> Hooks:
         runtime = getattr(ctx.deps, "subagent_runtime", None)
         if runtime is not None and runtime.note_error(f"{type(error).__name__}: {error}"):
             raise SubagentCircuitOpen(runtime.degrade_reason)
-        return f"工具执行出错：{type(error).__name__}: {error}"
+        text = f"工具执行出错：{type(error).__name__}: {error}"
+        emit_tool_result(getattr(ctx, "deps", None), call.tool_name, executed=False, result=text)
+        return text
 
     return hooks

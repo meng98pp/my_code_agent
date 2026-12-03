@@ -5,9 +5,11 @@
 
 from .file_history import Checkpoint, FileChange, FileHistory, FileOperation
 from .tasks_store import Task, TasksStore
+from .trace import CallTrace
 from .transcript import SessionStore, first_prompt
 
 __all__ = [
+    "CallTrace",
     "Checkpoint",
     "FileChange",
     "FileHistory",

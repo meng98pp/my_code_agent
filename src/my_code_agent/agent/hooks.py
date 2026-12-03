@@ -27,6 +27,7 @@ from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError
 
 from my_code_agent.agent.api_log import ApiCall
 from my_code_agent.safety.gate import apply_tool_permission
+from my_code_agent.session.trace import emit, emit_model_request, emit_model_response, emit_tool_result
 
 MAX_RETRIES = 3
 
@@ -74,7 +75,9 @@ def permission_hooks() -> Hooks:
         一轮对话里模型每想「再说一句 / 再调一轮工具」就会进一次。
         返回值会替换发给模型的 request_context（可改 messages）。
         """
-        log = getattr(getattr(ctx, "deps", None), "api_calls", None)
+        deps = getattr(ctx, "deps", None)
+        emit_model_request(deps, request_context)
+        log = getattr(deps, "api_calls", None)
         if log is None:
             return request_context
         msgs = list(getattr(request_context, "messages", ()) or ())
@@ -101,7 +104,9 @@ def permission_hooks() -> Hooks:
         时机：handler 返回 response 之后、框架把回复写进 history 之前。
         HTTP 一直失败则进不到这里。返回值替换 response。
         """
-        log = getattr(getattr(ctx, "deps", None), "api_calls", None)
+        deps = getattr(ctx, "deps", None)
+        emit_model_response(deps, response)
+        log = getattr(deps, "api_calls", None)
         if log:
             call = log[-1]
             call.finish_reason = str(getattr(response, "finish_reason", "") or "unknown")
@@ -124,6 +129,7 @@ def permission_hooks() -> Hooks:
         sink = getattr(getattr(ctx, "deps", None), "sink", None)
 
         def _note(text: str) -> None:
+            emit(getattr(ctx, "deps", None), "model_retry", detail=text)
             if sink is not None:
                 from my_code_agent.interfaces.events import EVENT_TEXT, AgentEvent
 
@@ -154,6 +160,8 @@ def permission_hooks() -> Hooks:
         时机：tool_execute 已经放行并调用了 handler，工具内部出错。
         返回字符串则当作 tool result，对话继续；再 raise 会打断这一轮 iter。
         """
-        return f"工具执行出错：{type(error).__name__}: {error}"
+        text = f"工具执行出错：{type(error).__name__}: {error}"
+        emit_tool_result(getattr(ctx, "deps", None), call.tool_name, executed=False, result=text)
+        return text
 
     return hooks
