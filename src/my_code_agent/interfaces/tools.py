@@ -84,3 +84,5 @@ class AgentDeps:
     dispatch_ledger: Any = None
     approval_queue: Any = None
     catalog: Any = None
+    skill_catalog: Any = None
+    mcp_toolsets: Any = None

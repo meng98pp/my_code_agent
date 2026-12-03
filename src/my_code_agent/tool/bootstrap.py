@@ -9,6 +9,7 @@ from . import monitor as monitor_tools
 from . import plan as plan_tools
 from . import review as review_tools
 from . import shell as shell_tools
+from . import skills as skill_tools
 from . import tasks as task_tools
 from .registry import ToolRegistry
 
@@ -17,6 +18,7 @@ def bootstrap_tools() -> ToolRegistry:
     """注册顺序即主 Agent 工具表；子 Agent 另有自己的白名单。"""
     registry = ToolRegistry()
     file_tools.register(registry)
+    skill_tools.register(registry)
     shell_tools.register(registry)
     monitor_tools.register(registry)
     task_tools.register(registry)

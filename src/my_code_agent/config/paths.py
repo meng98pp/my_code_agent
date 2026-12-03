@@ -76,3 +76,13 @@ class AppPaths:
 
     def reviews_dir(self) -> Path:
         return self.home / "reviews"
+
+    def skills_dir(self) -> Path:
+        """用户级 skills：{CODE_AGENT_HOME}/skills。"""
+        return self.home / "skills"
+
+    def mcp_config(self) -> Path:
+        return self.home / "mcp.json"
+
+    def mcp_logs_dir(self) -> Path:
+        return self.home / "mcp-logs"

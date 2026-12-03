@@ -45,6 +45,7 @@ from .tasking import (
     normalize_report,
     render_prompt,
 )
+from .skills import SkillInfo
 from .tools import AgentDeps, ReadFileStatePort, ToolContext, ToolHandler, ToolSpec
 
 __all__ = [
@@ -88,6 +89,7 @@ __all__ = [
     "QuestionOption",
     "ReadFileStatePort",
     "Session",
+    "SkillInfo",
     "SubagentCircuitOpen",
     "SubagentRuntime",
     "TaskSpec",

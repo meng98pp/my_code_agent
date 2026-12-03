@@ -45,10 +45,15 @@ class PydanticAgentRunner:
     ) -> AgentTurnResult:
         """跑完一轮 ReAct（模型 ↔ 工具直到 End），把新 history 写回 session。"""
         streamed_model = False
+        extra: dict[str, Any] = {}
+        toolsets = getattr(ctx, "mcp_toolsets", None)
+        if toolsets:
+            extra["toolsets"] = list(toolsets)
         async with self._agent.iter(
             user_input,
             message_history=session.history,
             deps=ctx,
+            **extra,
         ) as run:
             async for node in run:
                 if isinstance(node, End):
@@ -149,8 +154,9 @@ def build_agent(
     settings,
     tools: Sequence[Any] | None = None,
     agent_listing: Any = None,
+    skill_listing: Any = None,
 ) -> Agent:
-    """装配主 Agent：静态 instructions + 动态环境/子 Agent 名单 + 权限 hook。"""
+    """装配主 Agent：静态 instructions + 动态环境/子 Agent 名单/Skill 名单 + 权限 hook。"""
     model = build_chat_model(settings)
     agent = Agent(
         model,
@@ -167,6 +173,9 @@ def build_agent(
         listing = agent_listing() if callable(agent_listing) else ""
         if listing:
             text += "\n\n可用的子 Agent 类型（用 run_agent 派出）：\n" + listing
+        skills = skill_listing() if callable(skill_listing) else ""
+        if skills:
+            text += "\n\n" + skills
         return text
 
     return agent

@@ -1,6 +1,6 @@
 # my_code_agent
 
-终端编程助手（可安装的 Python 发行包）。当前是 **L3c**：能读写文件，并能 `run_command`（前台超时 / 后台 job）。还没有五档权限和记忆落盘。
+终端编程助手（可安装的 Python 发行包）。当前是 **L3g**：内置工具齐全，含 `load_skill` 与 MCP（失败不阻断）。记忆落盘仍待 L4。
 
 切片只限制**范围**，不降低工程标准。方案见 [`技术总方案.md`](技术总方案.md)。
 
@@ -58,4 +58,5 @@ python -m unittest tests.test_l3c_command_policy tests.test_l3c_jobs -v
 | L3c shell + jobs | 完成 |
 | L3d 五档权限 | 完成 |
 | L3e tasks / 提问 / plan | 完成 |
-| L3f 子 Agent / review | 本层 |
+| L3f 子 Agent / review | 完成 |
+| L3g Skill / MCP | 本层 |

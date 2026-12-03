@@ -1,4 +1,4 @@
-"""一轮输入的编排。L3f 接入子 Agent / review；仍无压缩 / @ / 记忆 / jsonl。"""
+"""一轮输入的编排。L3g 接入 Skill / MCP；仍无压缩 / @ / 记忆 / jsonl。"""
 
 from __future__ import annotations
 
@@ -19,20 +19,23 @@ from my_code_agent.safety.path_policy import writable_roots
 from my_code_agent.safety.permissions import MODE_LABELS, PermissionState
 from my_code_agent.session import FileHistory, TasksStore
 from my_code_agent.tool import ReadFileState, bootstrap_tools
+from my_code_agent.tool.mcp import McpRegistry
+from my_code_agent.tool.skills import SkillCatalog
 
 from .approvals import ApprovalQueue
 from .jobs import JobRegistry
 
 TurnAction = Literal["ok", "exit", "continue"]
 
-HELP_TEXT = """可用命令（L3f）：
+HELP_TEXT = """可用命令（L3g）：
   /help    显示本说明
   /exit    退出
   /undo    撤销最近一次 write_file / edit_file
   /jobs    列出后台 job
   /mode    循环切换权限；也可 /mode default|acceptEdits|plan|auto|bypass
   /agents  列出可派出的子 Agent 类型
-本层另有 run_agent、review_code。子 Agent 不能再派子 Agent。
+  /mcp     查看 MCP server 状态与工具名
+本层另有 load_skill、run_agent、review_code。MCP 挂掉不影响内置工具。
 """
 
 
@@ -70,6 +73,15 @@ class App:
         self._dispatch_ledger = DispatchLedger()
         self._approval_queue = ApprovalQueue()
         self._catalog = AgentCatalog(settings)
+        self._skill_catalog = SkillCatalog(
+            user_root=paths.skills_dir(),
+            project_root=Path.cwd() / ".my-code-agent" / "skills",
+        )
+        self._mcp_registry = McpRegistry(
+            user_config=paths.mcp_config(),
+            project_config=Path.cwd() / ".mcp.json",
+            log_dir=paths.mcp_logs_dir(),
+        )
         registry = bootstrap_tools()
         self._self_checks = registry.self_checks()
         # Agent 只建一次；每轮通过 deps 注入本会话状态
@@ -78,6 +90,7 @@ class App:
                 settings,
                 tools=registry.as_pydantic_tools(),
                 agent_listing=self._catalog.format_listing,
+                skill_listing=self._skill_catalog.format_listing,
             ),
             sink=sink,
         )
@@ -114,8 +127,14 @@ class App:
             dispatch_ledger=self._dispatch_ledger,
             approval_queue=self._approval_queue,
             catalog=self._catalog,
+            skill_catalog=getattr(self, "_skill_catalog", None),
+            mcp_toolsets=(
+                self._mcp_registry.active_toolsets()
+                if getattr(self, "_mcp_registry", None) is not None
+                else None
+            ),
         )
-        await self._runner.run_turn(text, self.session, ctx)#一次run
+        await self._runner.run_turn(text, self.session, ctx)
         await self.flush_sub_approvals()  # 本轮内子 Agent 排队的审批，现在才问人
         return "ok"
 
@@ -124,6 +143,21 @@ class App:
         if store is None:
             return ""
         return store.format_panel()
+
+    async def start_mcp(self) -> str:
+        """连接已配置的 MCP；失败只记状态，内置工具仍可用。"""
+        registry = getattr(self, "_mcp_registry", None)
+        if registry is None:
+            return ""
+        try:
+            return await registry.startup()
+        except Exception as exc:
+            return f"MCP 启动出错（已忽略）：{type(exc).__name__}: {exc}"
+
+    async def shutdown_mcp(self) -> None:
+        registry = getattr(self, "_mcp_registry", None)
+        if registry is not None:
+            await registry.shutdown()
 
     def close(self) -> None:
         registry = getattr(self, "_job_registry", None)
@@ -151,6 +185,9 @@ class App:
             return "continue"
         if name == "agents":
             self._agents()
+            return "continue"
+        if name == "mcp":
+            self._mcp()
             return "continue"
         self.sink.emit(
             AgentEvent(
@@ -212,6 +249,13 @@ class App:
         catalog = getattr(self, "_catalog", None)
         listing = catalog.format_listing() if catalog is not None else ""
         self.sink.emit(AgentEvent(kind=EVENT_TEXT, text=listing or "没有可用的子 Agent 类型"))
+
+    def _mcp(self) -> None:
+        from my_code_agent.interfaces.events import EVENT_TEXT, AgentEvent
+
+        registry = getattr(self, "_mcp_registry", None)
+        text = registry.format_status() if registry is not None else "未配置任何 MCP server。"
+        self.sink.emit(AgentEvent(kind=EVENT_TEXT, text=text))
 
     async def flush_sub_approvals(self) -> None:
         """把子 Agent 冒泡的 ask 用主界面 stdin 问完，结果写回 future。"""

@@ -18,6 +18,7 @@ INSTRUCTIONS = (
     "独立调查或子任务用 run_agent 派出；focus_paths 只传路径，parent_summary 不要贴整段对话。"
     "子 Agent 完成后通知里的 <result> 是 JSON。若出现 <degraded>true</degraded>，必须你接手或 ask_user_question，禁止用同一个 goal 立刻再派。"
     "改完代码可用 review_code 做只读审查。"
+    "system 里的 skills 只有名称和简述；对得上任务时先 load_skill，不要加载无关项。"
 )
 
 

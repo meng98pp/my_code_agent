@@ -25,7 +25,7 @@ def main() -> None:
         print(str(exc), file=sys.stderr)
         raise SystemExit(2) from exc
 
-    print(f"my_code_agent L3f  {settings.model}")
+    print(f"my_code_agent L3g  {settings.model}")
     opts = settings.model_request_options()
     if opts:
         bits = "  ".join(f"{k}={v}" for k, v in opts.items())
@@ -50,10 +50,13 @@ async def _loop(settings, paths) -> None:
         ask_user=StdinAskUser(),
         plan_approval=StdinPlanApproval(),
     )
+    summary = await app.start_mcp()
+    if summary:
+        print(summary + "\n")
     try:
         while True:
             try:
-                await app.flush_sub_approvals()#等待子agent的冒泡ask审批结果
+                await app.flush_sub_approvals()
                 panel = app.task_panel_text()
                 if panel:
                     print(panel)
@@ -61,8 +64,9 @@ async def _loop(settings, paths) -> None:
             except EOFError:
                 print()
                 return
-            action = await app.handle_line(line)#处理一轮用户输入
+            action = await app.handle_line(line)
             if action == "exit":
                 return
     finally:
+        await app.shutdown_mcp()
         app.close()
