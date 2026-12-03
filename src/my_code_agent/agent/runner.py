@@ -23,6 +23,7 @@ from my_code_agent.llm import build_chat_model, build_model_settings
 
 from .hooks import permission_hooks
 from .instructions import INSTRUCTIONS, render_project_context
+from .prompt_context import ListingCache, listing_stamp, render_agents_md
 
 
 class NullEventSink:
@@ -46,6 +47,9 @@ class PydanticAgentRunner:
         """跑完一轮 ReAct（模型 ↔ 工具直到 End），把新 history 写回 session。"""
         streamed_model = False
         extra: dict[str, Any] = {}
+        log = getattr(ctx, "api_calls", None)
+        if isinstance(log, list):
+            log.clear()
         toolsets = getattr(ctx, "mcp_toolsets", None)
         if toolsets:
             extra["toolsets"] = list(toolsets)
@@ -156,8 +160,9 @@ def build_agent(
     agent_listing: Any = None,
     skill_listing: Any = None,
     memory_instructions: Any = None,
+    listing_roots: Sequence[Any] | None = None,
 ) -> Agent:
-    """装配主 Agent：静态人设 + 环境/子 Agent/Skill/记忆目录提示（不含 MEMORY.md 全文）。"""
+    """装配主 Agent：静态人设 + 环境/AGENTS.md/子 Agent/Skill/记忆目录提示。"""
     model = build_chat_model(settings)
     agent = Agent(
         model,
@@ -167,16 +172,22 @@ def build_agent(
         deps_type=AgentDeps,
         capabilities=[permission_hooks()],
     )
+    cache = ListingCache()
+    roots = list(listing_roots or ())
 
     @agent.instructions
     def project_context() -> str:
         text = render_project_context()
+        agents_md = render_agents_md()
+        if agents_md:
+            text += "\n\n" + agents_md
         listing = agent_listing() if callable(agent_listing) else ""
-        if listing:
-            text += "\n\n可用的子 Agent 类型（用 run_agent 派出）：\n" + listing
         skills = skill_listing() if callable(skill_listing) else ""
-        if skills:
-            text += "\n\n" + skills
+        cached_skills, cached_agents = cache.get(skills, listing, listing_stamp(roots) if roots else None)
+        if cached_agents:
+            text += "\n\n可用的子 Agent 类型（用 run_agent 派出）：\n" + cached_agents
+        if cached_skills:
+            text += "\n\n" + cached_skills
         memory = memory_instructions() if callable(memory_instructions) else ""
         if memory:
             text += "\n\n" + memory

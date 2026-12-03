@@ -25,7 +25,7 @@ def main() -> None:
         print(str(exc), file=sys.stderr)
         raise SystemExit(2) from exc
 
-    print(f"my_code_agent L4  {settings.model}")
+    print(f"my_code_agent L5  {settings.model}")
     opts = settings.model_request_options()
     if opts:
         bits = "  ".join(f"{k}={v}" for k, v in opts.items())
@@ -60,6 +60,9 @@ async def _loop(settings, paths) -> None:
                 panel = app.task_panel_text()
                 if panel:
                     print(panel)
+                pending = getattr(app.session, "pending_input", "") or ""
+                if pending:
+                    print(f"回填（可复制到下一行）：{pending}")
                 line = input("❯ ")
             except EOFError:
                 print()

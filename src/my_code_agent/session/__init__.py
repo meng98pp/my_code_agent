@@ -3,7 +3,17 @@
 数据落在 CODE_AGENT_HOME 下，不落在 C 盘用户主目录。
 """
 
-from .file_history import FileHistory, FileOperation
+from .file_history import Checkpoint, FileChange, FileHistory, FileOperation
 from .tasks_store import Task, TasksStore
+from .transcript import SessionStore, first_prompt
 
-__all__ = ["FileHistory", "FileOperation", "Task", "TasksStore"]
+__all__ = [
+    "Checkpoint",
+    "FileChange",
+    "FileHistory",
+    "FileOperation",
+    "SessionStore",
+    "Task",
+    "TasksStore",
+    "first_prompt",
+]

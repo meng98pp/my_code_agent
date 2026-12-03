@@ -32,15 +32,19 @@ def dream_due(memory_dir: Path, project_dir: Path, session_id: str) -> bool:
     last = lock.stat().st_mtime if lock.is_file() else 0.0
     if time.time() - last < DREAM_MIN_HOURS * 3600:
         return False
+    ids: set[str] = set()
     folder = marker_dir(project_dir)
-    if not folder.is_dir():
-        return False
-    touched = [
-        path
-        for path in folder.iterdir()
-        if path.is_file() and path.name != session_id and path.stat().st_mtime > last
-    ]
-    return len(touched) >= DREAM_MIN_SESSIONS
+    if folder.is_dir():
+        for path in folder.iterdir():
+            if path.is_file() and path.name != session_id and path.stat().st_mtime > last:
+                ids.add(path.name)
+    try:
+        for path in Path(project_dir).glob("*.jsonl"):
+            if path.stem != session_id and path.stat().st_mtime > last:
+                ids.add(path.stem)
+    except OSError:
+        pass
+    return len(ids) >= DREAM_MIN_SESSIONS
 
 
 def extract_prompt(manifest: str) -> str:

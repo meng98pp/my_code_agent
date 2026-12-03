@@ -18,3 +18,4 @@ class Session:
     output_tokens: int = 0
     model_name: str = ""
     pending_input: str = ""
+    last_api_calls: list[Any] = field(default_factory=list)

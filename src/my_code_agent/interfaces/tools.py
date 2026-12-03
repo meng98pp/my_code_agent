@@ -86,3 +86,5 @@ class AgentDeps:
     catalog: Any = None
     skill_catalog: Any = None
     mcp_toolsets: Any = None
+    api_calls: Any = None
+    audit_root: Path | None = None

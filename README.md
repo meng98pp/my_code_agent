@@ -1,6 +1,6 @@
 # my_code_agent
 
-终端编程助手（可安装的 Python 发行包）。当前是 **L4**：文件式记忆 + BM25 召回 + 后台提炼。压缩 / `@` 引用仍待后续层。
+终端编程助手（可安装的 Python 发行包）。当前是 **L5**：会话 jsonl、压缩、检查点、审计与请求重试。完整 TUI / `@` 引用仍待 L6。
 
 切片只限制**范围**，不降低工程标准。方案见 [`技术总方案.md`](技术总方案.md)。
 
@@ -30,7 +30,7 @@ python -m unittest tests.test_l3c_command_policy tests.test_l3c_jobs -v
 | `CODE_AGENT_MEMORY_ROOT` | 只覆盖记忆树 | `{HOME}/projects/<cwd 转码>/memory` |
 
 优先级：环境变量 > `settings.toml`（cwd 覆盖仓库 `config/settings.toml`）> 默认。  
-解析到 `C:\` 则启动失败（`CODE_AGENT_ALLOW_C_DRIVE=1` 仅测试用）。L4 启动时创建记忆目录。
+解析到 `C:\` 则启动失败（`CODE_AGENT_ALLOW_C_DRIVE=1` 仅测试用）。启动时创建记忆目录；会话与审计在 `{HOME}/projects/<cwd 转码>/`。
 
 ## 模型采样与思考
 
@@ -60,4 +60,5 @@ python -m unittest tests.test_l3c_command_policy tests.test_l3c_jobs -v
 | L3e tasks / 提问 / plan | 完成 |
 | L3f 子 Agent / review | 完成 |
 | L3g Skill / MCP | 完成 |
-| L4 Memory | 本层 |
+| L4 Memory | 完成 |
+| L5 会话 / 压缩 / 审计 | 本层 |
